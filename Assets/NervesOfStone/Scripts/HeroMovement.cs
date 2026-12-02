@@ -17,6 +17,7 @@ public class HeroMovement : MonoBehaviour
     public ExpeditionStats expeditionStats;
     public StressBarFeedback stressBarFeedback;
     public GoldFeedback goldFeedback;
+    public HeroDeathFeedback deathFeedback;
 
     [Header("Movimiento general")]
     public float heroHeight = 0f;
@@ -31,6 +32,7 @@ public class HeroMovement : MonoBehaviour
 
     public bool IsMoving { get; private set; }
     private Vector3 originalPosition;
+    private bool expeditionActive = false;
 
     void Awake()
     {
@@ -40,162 +42,188 @@ public class HeroMovement : MonoBehaviour
         }
     }
 
+
     public void StartExpedition()
     {
+        if (IsMoving)
+            return;
+
         if (hero == null ||
             routeAnchor == null ||
             dungeonPath == null ||
-            roomManager == null)
+            roomManager == null ||
+            expeditionStats == null)
         {
-            Debug.LogWarning("Faltan referencias");
             return;
         }
+
+        if (roomManager.IsSwapping)
+            return;
 
         if (heroes == null || heroes.Length == 0)
             return;
 
-        foreach (Transform piece in heroes)
+        foreach (Transform individualHero in heroes)
         {
-            if (piece == null ||
-                piece.parent != hero ||
-                piece == routeAnchor)
+            if (individualHero == null ||
+                individualHero.parent != hero ||
+                individualHero == routeAnchor)
             {
-                Debug.LogWarning("Revisa los heroes asignados");
                 return;
             }
         }
 
-        if (IsMoving || roomManager.IsSwapping)
-            return;
+        // Comprobar si existe una siguiente habitacion
 
-        if (dungeonPath.pathLine == null ||
+        if (expeditionActive &&
             dungeonPath.CurrentPath.Count < 2)
         {
-            Debug.LogWarning("No existe una ruta valida");
             return;
         }
-
-        if (dungeonPath.pathLine.positionCount !=
-            dungeonPath.CurrentPath.Count)
-        {
-            Debug.LogWarning("La linea no coincide con la ruta");
-            return;
-        }
-
-        if (expeditionStats == null)
-        {
-            Debug.LogWarning("Falta ExpeditionStats");
-            return;
-        }
-
-        expeditionStats.ResetExpedition();
 
         StartCoroutine(FollowPath());
     }
 
+
+
     IEnumerator FollowPath()
     {
         IsMoving = true;
+
         roomManager.SetRoomsLocked(true);
 
         if (advanceButton != null)
-            advanceButton.interactable = false;
-
-        List<RoomTile> path =
-            new List<RoomTile>(dungeonPath.CurrentPath);
-
-        LineRenderer line = dungeonPath.pathLine;
-
-        Vector3[] points = new Vector3[line.positionCount];
-
-        line.GetPositions(points);
-
-        Vector3 pivotOffset =
-            hero.position - routeAnchor.position;
-        // Regresar a la posicion original de la mesa
-        hero.position = originalPosition;
-
-        // Esperar a que el contador de oro se reinicie
-
-        if (goldFeedback != null &&
-            goldFeedback.isActiveAndEnabled)
         {
-            yield return new WaitUntil(() =>
-                goldFeedback == null ||
-                !goldFeedback.isActiveAndEnabled ||
-                goldFeedback.IsSettled);
+            advanceButton.interactable = false;
         }
 
-        // Colocar el grupo en la entrada
+        // INICIO DE UNA NUEVA EXPEDICION
 
-
-        // Esperar a que la barra de estres se reinicie
-
-        if (stressBarFeedback != null &&
-            stressBarFeedback.isActiveAndEnabled)
+        if (!expeditionActive)
         {
+            hero.position = originalPosition;
+
+            if (deathFeedback != null)
+            {
+                deathFeedback.ResetHeroes();
+            }
+
+            dungeonPath.ResetTraversal();
+
+            expeditionStats.ResetExpedition();
+
+            // Esperar al reinicio de la interfaz
+
             yield return new WaitUntil(() =>
                 stressBarFeedback == null ||
                 !stressBarFeedback.isActiveAndEnabled ||
-                stressBarFeedback.IsSettled);
-        }
+                stressBarFeedback.IsSettled
+            );
 
+            yield return new WaitUntil(() =>
+                goldFeedback == null ||
+                !goldFeedback.isActiveAndEnabled ||
+                goldFeedback.IsSettled
+            );
 
-        // Preparar a los heroes en la mesa
+            yield return new WaitForSeconds(
+                preparationTime
+            );
 
-        yield return new WaitForSeconds(preparationTime);
+            RoomTile entrance =
+                dungeonPath.CurrentRoom;
 
-        // Calcular la posicion de la entrada
-
-        Vector3 entrancePosition = points[0] +
-            pivotOffset + Vector3.up * heroHeight;
-
-        // Saltar desde la mesa hasta la entrada
-
-        yield return JumpGroup(entrancePosition);
-
-        // Pequena pausa al aterrizar
-
-        yield return new WaitForSeconds(roomWaitTime);
-
-        Debug.Log("Expedicion iniciada");
-
-
-
-        // Recorrer las habitaciones
-
-        for (int i = 1; i < points.Length; i++)
-        {
-            Vector3 target = points[i] +
-                pivotOffset + Vector3.up * heroHeight;
-
-            yield return JumpGroup(target);
-
-            // Aplicar el efecto de la habitacion
-            bool survived = expeditionStats.VisitRoom(path[i]);
-
-            // Detener la expedicion si mueren
-            if (!survived)
+            if (entrance != null)
             {
-                break;
-            }
+                Vector3 pivotOffset =
+                    hero.position - routeAnchor.position;
 
-            if (i < points.Length - 1)
-            {
+                Vector3 entrancePosition =
+                    entrance.transform.position +
+                    Vector3.up * dungeonPath.pathHeight +
+                    Vector3.up * heroHeight +
+                    pivotOffset;
+
+                yield return JumpGroup(
+                    entrancePosition
+                );
+
+                dungeonPath.SetCurrentRoom(entrance);
+
+                expeditionActive =
+                    !expeditionStats.IsDead;
+
                 yield return new WaitForSeconds(
                     roomWaitTime
                 );
             }
         }
 
-        Debug.Log("Los heroes han llegado a la salida");
-        expeditionStats.FinishExpedition();
+        // AVANZAR UNA HABITACION
+
+        else if (dungeonPath.CurrentPath.Count >= 2)
+        {
+            RoomTile nextRoom =
+                dungeonPath.CurrentPath[1];
+
+            Vector3 pivotOffset =
+                hero.position - routeAnchor.position;
+
+            Vector3 target =
+                nextRoom.transform.position +
+                Vector3.up * dungeonPath.pathHeight +
+                Vector3.up * heroHeight +
+                pivotOffset;
+
+            // Saltar a la siguiente habitacion
+
+            yield return JumpGroup(target);
+
+            // Aplicar locura y oro
+
+            bool survived =
+                expeditionStats.VisitRoom(nextRoom);
+
+            // Bloquear la habitacion y actualizar ruta
+
+            dungeonPath.SetCurrentRoom(nextRoom);
+            // Animacion de muerte
+
+            if (!survived && deathFeedback != null)
+            {
+                yield return deathFeedback.PlayDeath();
+            }
+
+            yield return new WaitForSeconds(
+                roomWaitTime
+            );
+
+            // Comprobar el final de la expedicion
+
+            if (!survived ||
+                nextRoom.roomType ==
+                RoomTile.RoomType.Exit)
+            {
+                expeditionStats.FinishExpedition();
+
+                expeditionActive = false;
+            }
+        }
+
+        // Preparar los intercambios del siguiente turno
+
+        roomManager.SetTurnSwapLimit(expeditionActive);
+
+        // Devolver el control al jugador
 
         IsMoving = false;
+
         roomManager.SetRoomsLocked(false);
 
         if (advanceButton != null)
+        {
             advanceButton.interactable = true;
+        }
     }
 
     IEnumerator JumpGroup(Vector3 target)
@@ -311,5 +339,24 @@ public class HeroMovement : MonoBehaviour
             heroes[i].localPosition = localPositions[i];
             heroes[i].localRotation = localRotations[i];
         }
+
+    }
+    void LateUpdate()
+    {
+        if (advanceButton == null ||
+            roomManager == null ||
+            dungeonPath == null)
+        {
+            return;
+        }
+
+        bool hasValidPath =
+            !expeditionActive ||
+            dungeonPath.CurrentPath.Count >= 2;
+
+        advanceButton.interactable =
+            !IsMoving &&
+            !roomManager.IsSwapping &&
+            hasValidPath;
     }
 }

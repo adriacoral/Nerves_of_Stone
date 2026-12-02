@@ -8,6 +8,7 @@ public class RoomFeedback : MonoBehaviour
     public TextMeshProUGUI floatingTextPrefab;
     public Canvas feedbackCanvas;
     public Camera mainCamera;
+    public GoldCoinVFX goldCoinVFX;
 
     [Header("Animacion")]
     public float lifeTime = 1.2f;
@@ -52,7 +53,12 @@ public class RoomFeedback : MonoBehaviour
                 color
             );
         }
+        // Generar monedas al conseguir oro
 
+        if (goldChange > 0 && goldCoinVFX != null)
+        {
+            goldCoinVFX.PlayCoins(room, goldChange);
+        }
         // Texto de oro
         if (goldChange != 0)
         {

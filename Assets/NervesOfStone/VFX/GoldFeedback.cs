@@ -6,6 +6,7 @@ public class GoldFeedback : MonoBehaviour
 {
     [Header("Referencias")]
     public ExpeditionStats expeditionStats;
+    public GoldCoinVFX goldCoinVFX;
 
     [Header("Animacion del contador")]
     public float countSpeed = 60f;
@@ -49,7 +50,14 @@ public class GoldFeedback : MonoBehaviour
         if (expeditionStats == null || goldText == null)
             return;
 
-        int targetGold = expeditionStats.CurrentGold;
+        int pendingGold = goldCoinVFX != null
+      ? goldCoinVFX.PendingGold
+      : 0;
+
+        int targetGold = Mathf.Max(
+            0,
+            expeditionStats.CurrentGold - pendingGold
+        );
 
         if (!initialized)
         {
@@ -89,10 +97,9 @@ public class GoldFeedback : MonoBehaviour
 
         if (pulseTimer > 0f)
         {
-            float t = 1f -
-                pulseTimer / Mathf.Max(0.01f, pulseDuration);
-
-            pulse = Mathf.Sin(t * Mathf.PI);
+            pulse = Mathf.Clamp01(
+                pulseTimer / Mathf.Max(0.01f, pulseDuration)
+            );
 
             pulseTimer -= Time.deltaTime;
         }

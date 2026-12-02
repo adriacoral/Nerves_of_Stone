@@ -44,6 +44,11 @@ public class ExpeditionStats : MonoBehaviour
 
     public void ResetExpedition()
     {
+        if (roomFeedback != null &&
+    roomFeedback.goldCoinVFX != null)
+        {
+            roomFeedback.goldCoinVFX.ClearCoins();
+        }
         CurrentStress = Mathf.Clamp(
             initialStress, 0, maxStress
         );
@@ -94,6 +99,12 @@ public class ExpeditionStats : MonoBehaviour
         {
             IsDead = true;
             CurrentGold = 0;
+
+            if (roomFeedback != null &&
+                roomFeedback.goldCoinVFX != null)
+            {
+                roomFeedback.goldCoinVFX.ClearCoins();
+            }
 
             ShowResult("Derrota: estrés máximo");
         }

@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using System.Collections;
+using TMPro;
 
 public class RoomManager : MonoBehaviour
 {
@@ -18,6 +19,23 @@ public class RoomManager : MonoBehaviour
 
     public bool IsSwapping { get; private set; }
     public bool RoomsLocked { get; private set; }
+
+    [Header("Intercambios por turno")]
+    [Min(1)]
+    public int swapsPerTurn = 1;
+
+    public TMP_Text swapsText;
+
+    private int remainingSwaps;
+    private bool limitSwaps;
+
+    public bool CanSwapThisTurn
+    {
+        get
+        {
+            return !limitSwaps || remainingSwaps > 0;
+        }
+    }
 
     void Start()
     {
@@ -43,6 +61,9 @@ public class RoomManager : MonoBehaviour
         if (IsSwapping || RoomsLocked)
             return;
 
+        if (!CanSwapThisTurn)
+            return;
+
         if (Input.GetMouseButtonDown(0))
         {
             if (EventSystem.current != null &&
@@ -61,7 +82,7 @@ public class RoomManager : MonoBehaviour
                 RoomTile room = hit.collider
                     .GetComponentInParent<RoomTile>();
 
-                if (room != null && room.isMovable)
+                if (room != null && room.CanMove)
                 {
                     SelectRoom(room);
                 }
@@ -83,9 +104,24 @@ public class RoomManager : MonoBehaviour
         }
         else
         {
-            StartCoroutine(
-                AnimateSwap(selectedRoom, room)
-            );
+            DungeonPath path = GetComponent<DungeonPath>();
+
+            if (limitSwaps && path != null &&
+                !path.CanSwapWithoutBlockingPath(
+                    selectedRoom, room
+                ))
+            {
+                if (swapsText != null)
+                {
+                    swapsText.text = "Salida inaccesible";
+
+                    swapsText.color =
+                        new Color(0.9f, 0.25f, 0.2f);
+                }
+
+                return;
+            }
+            StartCoroutine(AnimateSwap(selectedRoom, room));
         }
     }
 
@@ -151,6 +187,15 @@ public class RoomManager : MonoBehaviour
             dungeonPath.RoomsSwapped(roomA, roomB);
         }
 
+        if (limitSwaps)
+        {
+            remainingSwaps = Mathf.Max(
+                0, remainingSwaps - 1
+            );
+        }
+
+        UpdateSwapText();
+
         IsSwapping = false;
     }
 
@@ -191,5 +236,34 @@ public class RoomManager : MonoBehaviour
         roomA.transform.position = endA;
         roomB.transform.position = endB;
 
+    }
+    public void SetTurnSwapLimit(bool enabled)
+    {
+        limitSwaps = enabled;
+
+        remainingSwaps = Mathf.Max(1, swapsPerTurn);
+
+        UpdateSwapText();
+    }
+
+    void UpdateSwapText()
+    {
+        if (swapsText == null)
+            return;
+
+        if (!limitSwaps)
+        {
+            swapsText.text = "Intercambios: libres";
+            swapsText.color = Color.white;
+        }
+        else
+        {
+            swapsText.text =
+                "Intercambios: " + remainingSwaps;
+
+            swapsText.color = remainingSwaps > 0
+                ? Color.white
+                : new Color(0.9f, 0.25f, 0.2f);
+        }
     }
 }
