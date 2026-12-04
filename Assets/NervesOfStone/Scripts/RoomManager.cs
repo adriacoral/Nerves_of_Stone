@@ -58,6 +58,9 @@ public class RoomManager : MonoBehaviour
 
     void Update()
     {
+        if (PauseMenu.IsPaused)
+            return;
+
         if (IsSwapping || RoomsLocked)
             return;
 

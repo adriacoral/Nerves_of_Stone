@@ -45,6 +45,9 @@ public class HeroMovement : MonoBehaviour
 
     public void StartExpedition()
     {
+        if (PauseMenu.IsPaused)
+            return;
+
         if (IsMoving)
             return;
 
@@ -355,6 +358,7 @@ public class HeroMovement : MonoBehaviour
             dungeonPath.CurrentPath.Count >= 2;
 
         advanceButton.interactable =
+            !PauseMenu.IsPaused &&
             !IsMoving &&
             !roomManager.IsSwapping &&
             hasValidPath;
