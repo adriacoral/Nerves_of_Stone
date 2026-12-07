@@ -1,0 +1,231 @@
+
+using System.Collections.Generic;
+using UnityEngine;
+using TMPro;
+
+public class TutorialManager : MonoBehaviour
+{
+    [Header("Interfaz")]
+    public GameObject tutorialPanel;
+    public TMP_Text tutorialTitle;
+    public TMP_Text tutorialDescription;
+
+    [Header("Referencias")]
+    public HeroMovement heroMovement;
+    public DungeonPath dungeonPath;
+    public ExpeditionStats expeditionStats;
+
+    private bool messageOpen;
+    private bool expeditionStarted;
+
+    private readonly HashSet<string> shownMessages =
+        new HashSet<string>();
+
+    private readonly Queue<(string title, string body)>
+        pendingMessages =
+        new Queue<(string title, string body)>();
+
+    void Start()
+    {
+        tutorialPanel.SetActive(false);
+
+        AddMessage(
+            "intro",
+            "La expedición comienza",
+            $"Consigue {expeditionStats.goldObjective} de oro " +
+            "y encuentra la salida de la mazmorra antes " +
+            "de que la locura se apodere de tus héroes. " +
+            "Pulsa Avanzar para comenzar."
+        );
+
+        ShowNextMessage();
+    }
+
+    void LateUpdate()
+    {
+        // Ocultar el tutorial durante la pausa
+
+        if (PauseMenu.IsPaused)
+        {
+            tutorialPanel.SetActive(false);
+            return;
+        }
+
+        // Detectar si la expedicion ha comenzado
+
+        if (heroMovement.ExpeditionActive)
+        {
+            expeditionStarted = true;
+        }
+
+        // Ocultar al terminar la expedicion
+
+        if (expeditionStarted &&
+            !heroMovement.ExpeditionActive)
+        {
+            messageOpen = false;
+            pendingMessages.Clear();
+            tutorialPanel.SetActive(false);
+            return;
+        }
+
+        tutorialPanel.SetActive(messageOpen);
+
+        // Detectar nuevas situaciones
+
+        if (heroMovement.ExpeditionActive &&
+            !heroMovement.IsMoving)
+        {
+            CheckTutorialEvents();
+        }
+
+        // Mostrar el siguiente mensaje
+
+        if (!messageOpen &&
+            !heroMovement.IsMoving)
+        {
+            ShowNextMessage();
+        }
+    }
+
+    void CheckTutorialEvents()
+    {
+        AddMessage(
+            "movement",
+            "Un destino incierto",
+            "No puedes controlar directamente a tus héroes. " +
+            "Al pulsar Avanzar, caerán aleatoriamente en " +
+            "una habitación adyacente disponible."
+        );
+
+        AddMessage(
+            "swap",
+            "Manipula tu suerte",
+            "Selecciona dos habitaciones para intercambiarlas. " +
+            "Puedes realizar un intercambio por turno para " +
+            "reducir el peligro o acercarte a las riquezas."
+        );
+
+        // Detectar enemigos accesibles
+
+        if (HasPossibleRoom(RoomTile.RoomType.Enemy) ||
+            HasPossibleRoom(RoomTile.RoomType.Elite))
+        {
+            AddMessage(
+                "danger",
+                "El peligro acecha",
+                "Las calaveras indican posibles encuentros " +
+                "con enemigos. Las rojas representan élites: " +
+                "ofrecen más oro, pero también aumentan " +
+                "más tu locura."
+            );
+        }
+
+        // Detectar hogueras accesibles
+
+        if (HasPossibleRoom(RoomTile.RoomType.Campfire))
+        {
+            AddMessage(
+                "campfire",
+                "Un momento de descanso",
+                "Las hogueras reducen la locura de tus héroes. " +
+                "Intenta colocarlas cerca de ellos cuando " +
+                "la situación empiece a complicarse."
+            );
+        }
+
+        // Explicar las habitaciones bloqueadas
+
+        if (dungeonPath.CurrentRoom != null &&
+            dungeonPath.CurrentRoom.roomType !=
+            RoomTile.RoomType.Entrance)
+        {
+            AddMessage(
+                "visited",
+                "No hay vuelta atrás",
+                "Las habitaciones visitadas quedan bloqueadas. " +
+                "No podrás volver a entrar en ellas " +
+                "ni intercambiarlas."
+            );
+        }
+
+        // Explicar la salida
+
+        if (HasPossibleRoom(RoomTile.RoomType.Exit) &&
+            expeditionStats.CurrentGold <
+            expeditionStats.goldObjective)
+        {
+            AddMessage(
+                "exit",
+                "La salida",
+                "Puedes intercambiar la salida como cualquier " +
+                "otra habitación disponible. Pero cuidado: " +
+                "escapar sin suficiente oro también " +
+                "supone una derrota."
+            );
+        }
+
+        // Explicar la avaricia
+
+        if (expeditionStats.CurrentGold >=
+            expeditionStats.goldObjective)
+        {
+            AddMessage(
+                "greed",
+                "¿Cuánto es suficiente?",
+                "Ya tienes suficiente oro para ganar. " +
+                "Puedes intentar escapar o seguir buscando " +
+                "riquezas. Si la locura llega al máximo, " +
+                "lo perderás todo."
+            );
+        }
+    }
+
+    bool HasPossibleRoom(RoomTile.RoomType type)
+    {
+        foreach (RoomTile room in dungeonPath.PossibleRooms)
+        {
+            if (room != null && room.roomType == type)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    void AddMessage(
+        string id,
+        string title,
+        string body)
+    {
+        // Evitar mensajes repetidos
+
+        if (!shownMessages.Add(id))
+            return;
+
+        pendingMessages.Enqueue((title, body));
+    }
+
+    void ShowNextMessage()
+    {
+        if (pendingMessages.Count == 0)
+            return;
+
+        var message = pendingMessages.Dequeue();
+
+        tutorialTitle.text = message.title;
+        tutorialDescription.text = message.body;
+
+        messageOpen = true;
+
+        tutorialPanel.SetActive(true);
+    }
+
+    public void CloseMessage()
+    {
+        messageOpen = false;
+
+        tutorialPanel.SetActive(false);
+    }
+}

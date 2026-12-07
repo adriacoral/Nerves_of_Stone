@@ -33,6 +33,7 @@ public class HeroMovement : MonoBehaviour
     public bool IsMoving { get; private set; }
     private Vector3 originalPosition;
     private bool expeditionActive = false;
+    public bool ExpeditionActive => expeditionActive;
 
     void Awake()
     {
@@ -79,7 +80,7 @@ public class HeroMovement : MonoBehaviour
         // Comprobar si existe una siguiente habitacion
 
         if (expeditionActive &&
-            dungeonPath.CurrentPath.Count < 2)
+            dungeonPath.PossibleRooms.Count == 0)
         {
             return;
         }
@@ -164,10 +165,24 @@ public class HeroMovement : MonoBehaviour
 
         // AVANZAR UNA HABITACION
 
-        else if (dungeonPath.CurrentPath.Count >= 2)
+        else if (dungeonPath.PossibleRooms.Count > 0)
         {
+
+            // Elegir una habitacion aleatoria
+
+            int randomIndex = UnityEngine.Random.Range(
+                0,
+                dungeonPath.PossibleRooms.Count
+            );
+
             RoomTile nextRoom =
-                dungeonPath.CurrentPath[1];
+                dungeonPath.PossibleRooms[randomIndex];
+
+            Debug.Log(
+                "Destino aleatorio: " +
+                nextRoom.roomType
+            );
+
 
             Vector3 pivotOffset =
                 hero.position - routeAnchor.position;
@@ -355,7 +370,7 @@ public class HeroMovement : MonoBehaviour
 
         bool hasValidPath =
             !expeditionActive ||
-            dungeonPath.CurrentPath.Count >= 2;
+            dungeonPath.PossibleRooms.Count > 0;
 
         advanceButton.interactable =
             !PauseMenu.IsPaused &&
