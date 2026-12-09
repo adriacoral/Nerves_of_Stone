@@ -43,7 +43,46 @@ public class HeroMovement : MonoBehaviour
         }
     }
 
+    public void InitializeAtEntrance()
+    {
+        // Reiniciar la expedicion
 
+        dungeonPath.ResetTraversal();
+        expeditionStats.ResetExpedition();
+
+        if (deathFeedback != null)
+        {
+            deathFeedback.ResetHeroes();
+        }
+
+        RoomTile entrance = dungeonPath.CurrentRoom;
+
+        if (entrance == null)
+            return;
+
+        // Calcular la posicion de los heroes
+
+        Vector3 pivotOffset =
+            hero.position - routeAnchor.position;
+
+        Vector3 targetPosition =
+            entrance.transform.position +
+            Vector3.up * dungeonPath.pathHeight +
+            Vector3.up * heroHeight +
+            pivotOffset;
+
+        // Colocar directamente a los heroes
+
+        hero.position = targetPosition;
+
+        // Iniciar la expedicion
+
+        dungeonPath.SetCurrentRoom(entrance);
+
+        expeditionActive = true;
+
+        roomManager.SetTurnSwapLimit(true);
+    }
     public void StartExpedition()
     {
         if (PauseMenu.IsPaused)
