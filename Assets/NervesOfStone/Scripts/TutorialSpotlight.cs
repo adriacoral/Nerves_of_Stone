@@ -23,6 +23,15 @@ public class TutorialSpotlight : MaskableGraphic
     public bool highlightMovableRooms = false;
     public bool highlightAdvanceButton = true;
 
+    [Header("Iluminacion personalizada")]
+    public bool customHighlight = false;
+
+    public List<RoomTile> highlightedRooms =
+        new List<RoomTile>();
+
+    public List<RectTransform> highlightedUI =
+        new List<RectTransform>();
+
     private readonly List<Rect> holes =
         new List<Rect>();
 
@@ -45,7 +54,15 @@ public class TutorialSpotlight : MaskableGraphic
         if (dungeonPath != null &&
             mainCamera != null)
         {
-            if (highlightMovableRooms)
+
+            if (customHighlight)
+            {
+                foreach (RoomTile room in highlightedRooms)
+                {
+                    AddRoomHole(room);
+                }
+            }
+            else if (highlightMovableRooms)
             {
                 foreach (RoomTile room in dungeonPath.rooms)
                 {
@@ -62,6 +79,7 @@ public class TutorialSpotlight : MaskableGraphic
                     AddRoomHole(room);
                 }
             }
+
 
             if (highlightCurrentRoom)
             {
@@ -97,8 +115,16 @@ public class TutorialSpotlight : MaskableGraphic
                 max.x + buttonPadding,
                 max.y + buttonPadding
             ));
+
         }
 
+        if (customHighlight)
+        {
+            foreach (RectTransform target in highlightedUI)
+            {
+                AddUIHole(target);
+            }
+        }
         // Dividir la pantalla en rectangulos
 
         List<float> xs = new List<float>();
@@ -152,6 +178,35 @@ public class TutorialSpotlight : MaskableGraphic
                 }
             }
         }
+    }
+
+    void AddUIHole(RectTransform target)
+    {
+        if (target == null)
+            return;
+
+        Vector3[] corners = new Vector3[4];
+
+        target.GetWorldCorners(corners);
+
+        Vector2 min = ScreenToLocal(
+            RectTransformUtility.WorldToScreenPoint(
+                null, corners[0]
+            )
+        );
+
+        Vector2 max = ScreenToLocal(
+            RectTransformUtility.WorldToScreenPoint(
+                null, corners[2]
+            )
+        );
+
+        AddHole(Rect.MinMaxRect(
+            min.x - buttonPadding,
+            min.y - buttonPadding,
+            max.x + buttonPadding,
+            max.y + buttonPadding
+        ));
     }
 
     void AddRoomHole(RoomTile room)

@@ -34,7 +34,7 @@ public class HeroMovement : MonoBehaviour
     private Vector3 originalPosition;
     private bool expeditionActive = false;
     public bool ExpeditionActive => expeditionActive;
-
+    public RandomMovementFeedback randomMovementFeedback;
     void Awake()
     {
         if (hero != null)
@@ -219,6 +219,12 @@ public class HeroMovement : MonoBehaviour
 
             RoomTile nextRoom =
                 dungeonPath.PossibleRooms[randomIndex];
+            if (randomMovementFeedback != null)
+            {
+                yield return randomMovementFeedback.PlayRoulette(
+                    nextRoom
+                );
+            }
 
             Debug.Log(
                 "Destino aleatorio: " +
@@ -238,6 +244,10 @@ public class HeroMovement : MonoBehaviour
             // Saltar a la siguiente habitacion
 
             yield return JumpGroup(target);
+            if (randomMovementFeedback != null)
+            {
+                randomMovementFeedback.HideAll();
+            }
 
             // Aplicar locura y oro
 

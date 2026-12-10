@@ -38,6 +38,9 @@ public class TutorialManager : MonoBehaviour
     private bool swapTutorialActive;
     private int swapsBeforeTutorial;
 
+    [Header("Elementos del HUD")]
+public RectTransform goldHUD;
+public RectTransform madnessHUD;
 
 
     IEnumerator Start()
@@ -74,14 +77,7 @@ public class TutorialManager : MonoBehaviour
     {
         if (tutorialDimmer != null)
         {
-            tutorialDimmer.SetActive(
-                tutorialReady &&
-                !firstMoveTutorial &&
-                !swapTutorialActive &&
-                messageOpen &&
-                heroMovement.ExpeditionActive &&
-                !PauseMenu.IsPaused
-            );
+            tutorialDimmer.SetActive(false);
         }
 
         if (!tutorialReady)
@@ -124,12 +120,18 @@ public class TutorialManager : MonoBehaviour
             !heroMovement.ExpeditionActive)
         {
             messageOpen = false;
+            BlockGameplay = false;
+
             pendingMessages.Clear();
+
             tutorialPanel.SetActive(false);
+            spotlight.gameObject.SetActive(false);
+
             return;
         }
 
         tutorialPanel.SetActive(messageOpen);
+        spotlight.gameObject.SetActive(messageOpen);
 
         // Detectar nuevas situaciones
 
@@ -309,6 +311,98 @@ public class TutorialManager : MonoBehaviour
     }
 
 
+    void ConfigureTutorialHighlight(string title)
+    {
+        // Activar el modo personalizado
+
+        spotlight.customHighlight = true;
+
+        spotlight.highlightMovableRooms = false;
+        spotlight.highlightAdvanceButton = false;
+        spotlight.highlightCurrentRoom = false;
+
+        // Limpiar las iluminaciones anteriores
+
+        spotlight.highlightedRooms.Clear();
+        spotlight.highlightedUI.Clear();
+
+        switch (title)
+        {
+            case "El peligro acecha":
+
+                foreach (RoomTile room in
+                    dungeonPath.PossibleRooms)
+                {
+                    if (room != null &&
+                        (room.roomType == RoomTile.RoomType.Enemy ||
+                         room.roomType == RoomTile.RoomType.Elite))
+                    {
+                        spotlight.highlightedRooms.Add(room);
+                    }
+                }
+
+                break;
+
+            case "Un momento de descanso":
+
+                foreach (RoomTile room in
+                    dungeonPath.PossibleRooms)
+                {
+                    if (room != null &&
+                        room.roomType == RoomTile.RoomType.Campfire)
+                    {
+                        spotlight.highlightedRooms.Add(room);
+                    }
+                }
+
+                if (madnessHUD != null)
+                    spotlight.highlightedUI.Add(madnessHUD);
+
+                break;
+
+            case "No hay vuelta atrás":
+
+                foreach (RoomTile room in dungeonPath.rooms)
+                {
+                    if (room != null && room.IsVisited)
+                    {
+                        spotlight.highlightedRooms.Add(room);
+                    }
+                }
+
+                break;
+
+            case "La salida":
+
+                foreach (RoomTile room in dungeonPath.rooms)
+                {
+                    if (room != null &&
+                        room.roomType == RoomTile.RoomType.Exit)
+                    {
+                        spotlight.highlightedRooms.Add(room);
+                    }
+                }
+
+                if (goldHUD != null)
+                    spotlight.highlightedUI.Add(goldHUD);
+
+                break;
+
+            case "¿Cuánto es suficiente?":
+
+                if (goldHUD != null)
+                    spotlight.highlightedUI.Add(goldHUD);
+
+                if (madnessHUD != null)
+                    spotlight.highlightedUI.Add(madnessHUD);
+
+                break;
+        }
+
+        spotlight.gameObject.SetActive(true);
+    }
+
+
     void ShowNextMessage()
     {
         if (pendingMessages.Count == 0)
@@ -320,10 +414,7 @@ public class TutorialManager : MonoBehaviour
         tutorialDescription.text = message.body;
 
         messageOpen = true;
-
         BlockGameplay = true;
-
-        // Detectar el tutorial de intercambio
 
         if (message.title == "Manipula tu suerte")
         {
@@ -332,13 +423,12 @@ public class TutorialManager : MonoBehaviour
             swapsBeforeTutorial =
                 heroMovement.roomManager.CompletedSwaps;
 
-            // Permitir intercambiar habitaciones
-
             heroMovement.roomManager.SetRoomsLocked(false);
 
-            // Ocultar el boton Entendido
-
             continueButton.SetActive(false);
+
+            spotlight.customHighlight = false;
+
             spotlight.highlightMovableRooms = true;
             spotlight.highlightAdvanceButton = false;
             spotlight.highlightCurrentRoom = false;
@@ -350,11 +440,12 @@ public class TutorialManager : MonoBehaviour
             heroMovement.roomManager.SetRoomsLocked(true);
 
             continueButton.SetActive(true);
+
+            ConfigureTutorialHighlight(message.title);
         }
 
         tutorialPanel.SetActive(true);
     }
-
 
     public void CloseMessage()
     {
@@ -362,13 +453,23 @@ public class TutorialManager : MonoBehaviour
             return;
 
         messageOpen = false;
-
         BlockGameplay = false;
 
         heroMovement.roomManager.SetRoomsLocked(false);
 
         tutorialPanel.SetActive(false);
+
+        spotlight.gameObject.SetActive(false);
+
+        spotlight.customHighlight = false;
+        spotlight.highlightedRooms.Clear();
+        spotlight.highlightedUI.Clear();
+
+        spotlight.highlightMovableRooms = false;
+        spotlight.highlightAdvanceButton = true;
+        spotlight.highlightCurrentRoom = true;
     }
+
     void OnDisable()
     {
         BlockGameplay = false;
