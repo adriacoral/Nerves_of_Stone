@@ -85,6 +85,9 @@ public class HeroMovement : MonoBehaviour
     }
     public void StartExpedition()
     {
+        if (TutorialManager.BlockGameplay)
+            return;
+
         if (PauseMenu.IsPaused)
             return;
 
@@ -412,6 +415,7 @@ public class HeroMovement : MonoBehaviour
             dungeonPath.PossibleRooms.Count > 0;
 
         advanceButton.interactable =
+            !TutorialManager.BlockGameplay &&
             !PauseMenu.IsPaused &&
             !IsMoving &&
             !roomManager.IsSwapping &&

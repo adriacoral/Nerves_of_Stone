@@ -20,6 +20,8 @@ public class TutorialSpotlight : MaskableGraphic
 
     [Header("Opciones")]
     public bool highlightCurrentRoom = false;
+    public bool highlightMovableRooms = false;
+    public bool highlightAdvanceButton = true;
 
     private readonly List<Rect> holes =
         new List<Rect>();
@@ -43,10 +45,22 @@ public class TutorialSpotlight : MaskableGraphic
         if (dungeonPath != null &&
             mainCamera != null)
         {
-            foreach (RoomTile room in
-                dungeonPath.PossibleRooms)
+            if (highlightMovableRooms)
             {
-                AddRoomHole(room);
+                foreach (RoomTile room in dungeonPath.rooms)
+                {
+                    if (room != null && room.CanMove)
+                    {
+                        AddRoomHole(room);
+                    }
+                }
+            }
+            else
+            {
+                foreach (RoomTile room in dungeonPath.PossibleRooms)
+                {
+                    AddRoomHole(room);
+                }
             }
 
             if (highlightCurrentRoom)
@@ -59,7 +73,7 @@ public class TutorialSpotlight : MaskableGraphic
 
         // Crear hueco sobre el boton Avanzar
 
-        if (advanceButton != null)
+        if (highlightAdvanceButton && advanceButton != null)
         {
             Vector3[] corners = new Vector3[4];
 

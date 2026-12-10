@@ -19,6 +19,7 @@ public class RoomManager : MonoBehaviour
 
     public bool IsSwapping { get; private set; }
     public bool RoomsLocked { get; private set; }
+    public int CompletedSwaps { get; private set; }
 
     [Header("Intercambios por turno")]
     [Min(1)]
@@ -199,6 +200,8 @@ public class RoomManager : MonoBehaviour
         }
 
         UpdateSwapText();
+
+        CompletedSwaps++;
 
         IsSwapping = false;
     }

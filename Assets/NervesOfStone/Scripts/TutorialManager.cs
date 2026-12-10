@@ -1,4 +1,5 @@
 
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
@@ -25,29 +26,88 @@ public class TutorialManager : MonoBehaviour
         pendingMessages =
         new Queue<(string title, string body)>();
 
-    void Start()
+    [Header("Tutorial guiado")]
+    public TutorialSpotlight spotlight;
+    public GameObject continueButton;
+
+    private bool firstMoveTutorial = true;
+    private bool tutorialReady = false;
+    public static bool BlockGameplay { get; private set; }
+
+    public GameObject tutorialDimmer;
+    private bool swapTutorialActive;
+    private int swapsBeforeTutorial;
+
+
+
+    IEnumerator Start()
     {
         tutorialPanel.SetActive(false);
+        spotlight.gameObject.SetActive(false);
 
-        AddMessage(
-            "intro",
-            "La expedición comienza",
-            $"Consigue {expeditionStats.goldObjective} de oro " +
-            "y encuentra la salida de la mazmorra antes " +
-            "de que la locura se apodere de tus héroes. " +
-            "Pulsa Avanzar para comenzar."
-        );
+        // Bloquear la seleccion de habitaciones
+        heroMovement.roomManager.SetRoomsLocked(true);
 
-        ShowNextMessage();
+        yield return null;
+
+        // Colocar los heroes en la entrada
+        heroMovement.InitializeAtEntrance();
+
+        expeditionStarted = heroMovement.ExpeditionActive;
+
+        shownMessages.Add("intro");
+        shownMessages.Add("movement");
+
+        // Ocultar el boton Entendido
+        continueButton.SetActive(false);
+
+        // Mostrar el tutorial guiado
+        tutorialPanel.SetActive(true);
+        spotlight.gameObject.SetActive(true);
+
+        tutorialReady = true;
     }
+
+
 
     void LateUpdate()
     {
-        // Ocultar el tutorial durante la pausa
+        if (tutorialDimmer != null)
+        {
+            tutorialDimmer.SetActive(
+                tutorialReady &&
+                !firstMoveTutorial &&
+                !swapTutorialActive &&
+                messageOpen &&
+                heroMovement.ExpeditionActive &&
+                !PauseMenu.IsPaused
+            );
+        }
+
+        if (!tutorialReady)
+            return;
 
         if (PauseMenu.IsPaused)
         {
             tutorialPanel.SetActive(false);
+            spotlight.gameObject.SetActive(false);
+
+            return;
+        }
+
+        if (firstMoveTutorial)
+        {
+            HandleFirstMoveTutorial();
+            return;
+        }
+        if (swapTutorialActive)
+        {
+            tutorialPanel.SetActive(true);
+
+            spotlight.gameObject.SetActive(true);
+
+            HandleSwapTutorial();
+
             return;
         }
 
@@ -86,6 +146,47 @@ public class TutorialManager : MonoBehaviour
         {
             ShowNextMessage();
         }
+    }
+
+    void HandleFirstMoveTutorial()
+    {
+        // Ocultar el tutorial durante el salto
+        if (heroMovement.IsMoving)
+        {
+            spotlight.gameObject.SetActive(false);
+            tutorialPanel.SetActive(false);
+
+            return;
+        }
+
+        // Comprobar si los heroes han avanzado
+        bool hasMoved =
+            dungeonPath.CurrentRoom != null &&
+            dungeonPath.CurrentRoom.roomType !=
+            RoomTile.RoomType.Entrance;
+
+        if (hasMoved)
+        {
+            firstMoveTutorial = false;
+
+            spotlight.gameObject.SetActive(false);
+            tutorialPanel.SetActive(false);
+
+            continueButton.SetActive(true);
+
+            messageOpen = false;
+
+            // Devolver el control al jugador
+            heroMovement.roomManager.SetRoomsLocked(false);
+
+            return;
+        }
+
+        // Mantener bloqueadas las habitaciones
+        heroMovement.roomManager.SetRoomsLocked(true);
+
+        spotlight.gameObject.SetActive(true);
+        tutorialPanel.SetActive(true);
     }
 
     void CheckTutorialEvents()
@@ -207,6 +308,7 @@ public class TutorialManager : MonoBehaviour
         pendingMessages.Enqueue((title, body));
     }
 
+
     void ShowNextMessage()
     {
         if (pendingMessages.Count == 0)
@@ -219,13 +321,85 @@ public class TutorialManager : MonoBehaviour
 
         messageOpen = true;
 
+        BlockGameplay = true;
+
+        // Detectar el tutorial de intercambio
+
+        if (message.title == "Manipula tu suerte")
+        {
+            swapTutorialActive = true;
+
+            swapsBeforeTutorial =
+                heroMovement.roomManager.CompletedSwaps;
+
+            // Permitir intercambiar habitaciones
+
+            heroMovement.roomManager.SetRoomsLocked(false);
+
+            // Ocultar el boton Entendido
+
+            continueButton.SetActive(false);
+            spotlight.highlightMovableRooms = true;
+            spotlight.highlightAdvanceButton = false;
+            spotlight.highlightCurrentRoom = false;
+
+            spotlight.gameObject.SetActive(true);
+        }
+        else
+        {
+            heroMovement.roomManager.SetRoomsLocked(true);
+
+            continueButton.SetActive(true);
+        }
+
         tutorialPanel.SetActive(true);
     }
 
+
     public void CloseMessage()
     {
+        if (firstMoveTutorial || swapTutorialActive)
+            return;
+
         messageOpen = false;
+
+        BlockGameplay = false;
+
+        heroMovement.roomManager.SetRoomsLocked(false);
 
         tutorialPanel.SetActive(false);
     }
+    void OnDisable()
+    {
+        BlockGameplay = false;
+    }
+
+    void HandleSwapTutorial()
+    {
+        RoomManager roomManager =
+            heroMovement.roomManager;
+
+        // Esperar a que termine el intercambio
+
+        if (roomManager.IsSwapping)
+            return;
+
+        // Comprobar si se ha realizado un intercambio
+
+        if (roomManager.CompletedSwaps >
+            swapsBeforeTutorial)
+        {
+            swapTutorialActive = false;
+            spotlight.gameObject.SetActive(false);
+
+            spotlight.highlightMovableRooms = false;
+            spotlight.highlightAdvanceButton = true;
+            spotlight.highlightCurrentRoom = true;
+
+            continueButton.SetActive(true);
+
+            CloseMessage();
+        }
+    }
+
 }
